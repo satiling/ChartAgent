@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel图表生成器 - 智能数据分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --bg-card: #1e1e2d;
+            --bg-card-hover: #252536;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: #2a2a3e;
+            --border-light: #3a3a50;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        /* 背景装饰 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(ellipse 80% 50% at 20% -20%, rgba(99, 102, 241, 0.15), transparent),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(139, 92, 246, 0.1), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* 头部 */
+        header {
+            text-align: center;
+            padding: 3rem 0 2rem;
+        }
+        
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 8px 32px var(--accent-glow);
+        }
+        
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+        
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+        
+        /* 上传区域 */
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 20px;
+            padding: 4rem 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin: 2rem 0;
+            background: var(--bg-secondary);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, var(--accent-glow), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--accent);
+            background: var(--bg-tertiary);
+        }
+        
+        .upload-zone:hover::before, .upload-zone.dragover::before {
+            opacity: 1;
+        }
+        
+        .upload-zone-content {
+            position: relative;
+            z-index: 1;
+        }
+        
+        .upload-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 1.5rem;
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-tertiary));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            border: 2px solid var(--border);
+        }
+        
+        .upload-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .upload-hint {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+        
+        .upload-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            color: white;
+            border: none;
+            padding: 0.875rem 2rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1.5rem;
+            transition: all 0.3s;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px var(--accent-glow);
+        }
+        
+        #fileInput { display: none; }
+        
+        /* 文件信息 */
+        .file-info {
+            display: none;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .file-info.show { display: block; }
+        
+        .file-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+        
+        .file-details {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .file-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--success), #059669);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        
+        .file-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        
+        .file-meta {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            margin-top: 0.25rem;
+        }
+        
+        .file-stats {
+            display: flex;
+            gap: 1.5rem;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent-light);
+        }
+        
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        
+        .btn-remove {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+        
+        .btn-remove:hover {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: white;
+        }
+        
+        /* 控制面板 */
+        .controls {
+            display: none;
+            gap: 1rem;
+            margin: 2rem 0;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .controls.show { display: flex; }
+        
+        .control-group {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .control-label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+        
+        .control-select {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 0.5rem 0.875rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            cursor: pointer;
+            min-width: 100px;
+        }
+        
+        .control-select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        
+        .btn-action {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 0.6rem 1.2rem;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+        
+        .btn-action:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+        
+        .btn-action.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        
+        .btn-action.primary:hover {
+            background: var(--accent-light);
+            border-color: var(--accent-light);
+        }
+        
+        .btn-action.accent {
+            background: linear-gradient(135deg, #8b5cf6, #6366f1);
+            border-color: #8b5cf6;
+            color: white;
+        }
+        
+        .btn-action.accent:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+        }
+        
+        /* 图表生成按钮组 - 三按钮一行等宽 */
+        .btn-group {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            flex-wrap: nowrap;
+        }
+        
+        .btn-chart {
+            flex: 1;
+            min-width: 120px;
+            max-width: 200px;
+            padding: 0.7rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+        
+        .btn-chart:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
+        }
+        
+        .btn-chart:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
+        }
+        
+        /* 数据预览 */
+        .data-preview {
+            display: none;
+            margin: 2rem 0;
+        }
+        
+        .data-preview.show { display: block; }
+        
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        
+        .section-title-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+        
+        thead {
+            background: var(--bg-tertiary);
+        }
+        
+        th {
+            padding: 0.875rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        tr:last-child td { border-bottom: none; }
+        
+        tr:hover td { background: var(--bg-tertiary); }
+        
+        .col-numeric { color: var(--accent-light); }
+        .col-text { color: var(--success); }
+        .col-date { color: var(--warning); }
+        
+        /* 图表类型选择 */
+        .chart-type-grid {
+            display: none;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 0.75rem;
+            margin: 2rem 0;
+        }
+        
+        .chart-type-grid.show { display: grid; }
+        
+        .chart-type-btn {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        
+        .chart-type-btn:hover {
+            border-color: var(--accent);
+            background: var(--bg-card-hover);
+        }
+        
+        .chart-type-btn.active {
+            border-color: var(--accent);
+            background: var(--bg-tertiary);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        
+        .chart-type-btn.selected {
+            border-color: var(--success);
+            background: rgba(16, 185, 129, 0.1);
+        }
+        
+        .chart-type-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .chart-type-name {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        
+        /* 图表容器 */
+        .charts-container {
+            display: none;
+            margin: 2rem 0;
+        }
+        
+        .charts-container.show { display: block; }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        
+        .chart-card.full-width {
+            grid-column: 1 / -1;
+        }
+        
+        .chart-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .chart-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .chart-badge {
+            font-size: 0.7rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            background: var(--accent);
+            color: white;
+            font-weight: 500;
+        }
+        
+        .chart-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .btn-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            font-size: 0.875rem;
+        }
+        
+        .btn-icon:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        
+        .chart-body {
+            padding: 1rem;
+            height: 350px;
+        }
+        
+        .chart-body.tall { height: 450px; }
+        
+        /* 自动推荐面板 */
+        .auto-suggest {
+            display: none;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.05));
+            border: 1px solid var(--accent);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+        
+        .auto-suggest.show { display: block; }
+        
+        .suggest-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+        
+        .suggest-title {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .suggest-cards {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .suggest-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+            flex: 1;
+            min-width: 200px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .suggest-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+        
+        .suggest-card-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .suggest-card-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .suggest-card-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+        
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+        }
+        
+        .empty-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+        
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+        
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--danger); }
+        
+        /* 动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.4s ease forwards;
+        }
+        
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            h1 { font-size: 1.5rem; }
+            .charts-grid { grid-template-columns: 1fr; }
+            .file-stats { flex-wrap: wrap; }
+            .controls { flex-direction: column; }
+            .control-group { width: 100%; }
+        }
+        
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <header>
+            <div class="logo">
+                <div class="logo-icon">📊</div>
+            </div>
+            <h1>Excel 智能图表生成器</h1>
+            <p class="subtitle">上传 Excel 文件，自动分析数据，生成专业可视化图表</p>
+        </header>
+        
+        <!-- 上传区域 -->
+        <div class="upload-zone" id="uploadZone">
+            <div class="upload-zone-content">
+                <div class="upload-icon">📁</div>
+                <div class="upload-title">拖拽 Excel 文件到这里</div>
+                <div class="upload-hint">支持 .xlsx、.xls 格式</div>
+                <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                    选择文件
+                </button>
+            </div>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+        
+        <!-- 文件信息 -->
+        <div class="file-info" id="fileInfo">
+            <div class="file-header">
+                <div class="file-details">
+                    <div class="file-icon">📄</div>
+                    <div>
+                        <div class="file-name" id="fileName"></div>
+                        <div class="file-meta" id="fileMeta"></div>
+                    </div>
+                </div>
+                <div class="file-stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="rowCount">0</div>
+                        <div class="stat-label">行数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="colCount">0</div>
+                        <div class="stat-label">列数</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="sheetCount">0</div>
+                        <div class="stat-label">工作表</div>
+                    </div>
+                </div>
+                <button class="btn-remove" onclick="removeFile()">✕ 移除</button>
+            </div>
+        </div>
+        
+        <!-- 控制面板 -->
+        <div class="controls" id="controls">
+            <div class="control-group">
+                <span class="control-label">工作表</span>
+                <select class="control-select" id="sheetSelect" onchange="loadSheetData()"></select>
+            </div>
+            <div class="control-group" id="tableSelector" style="display:none;">
+                <span class="control-label">选择表格</span>
+                <select class="control-select" id="tableSelect"></select>
+            </div>
+            <div class="control-group">
+                <span class="control-label">X轴（分类）</span>
+                <select class="control-select" id="xAxisSelect"></select>
+            </div>
+            <div class="control-group">
+                <span class="control-label">Y轴（数值）</span>
+                <select class="control-select" id="yAxisSelect" multiple></select>
+            </div>
+            <div class="btn-group">
+                <button class="btn-chart" onclick="generateSingleChart()">
+                    🎯 生成图表
+                </button>
+                <button class="btn-chart" onclick="generateAllCharts()">
+                    🚀 生成全部图表
+                </button>
+                <button class="btn-chart" onclick="generateAllTablesCharts()">
+                    📋 所有表格图表
+                </button>
+            </div>
+        </div>
+        
+        <!-- 数据预览 -->
+        <div class="data-preview" id="dataPreview">
+            <div class="section-title">
+                <div class="section-title-icon">📋</div>
+                数据预览
+            </div>
+            <div class="table-wrapper">
+                <table id="dataTable">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- 图表类型选择 -->
+        <div class="section-title" id="chartTypeSection" style="display:none;">
+            <div class="section-title-icon">🎨</div>
+            选择图表类型
+        </div>
+        <div class="chart-type-grid" id="chartTypeGrid">
+            <div class="chart-type-btn active" data-type="bar" onclick="selectChartType(this)">
+                <div class="chart-type-icon">📊</div>
+                <div class="chart-type-name">柱状图</div>
+            </div>
+            <div class="chart-type-btn" data-type="line" onclick="selectChartType(this)">
+                <div class="chart-type-icon">📈</div>
+                <div class="chart-type-name">折线图</div>
+            </div>
+            <div class="chart-type-btn" data-type="pie" onclick="selectChartType(this)">
+                <div class="chart-type-icon">🥧</div>
+                <div class="chart-type-name">饼图</div>
+            </div>
+            <div class="chart-type-btn" data-type="scatter" onclick="selectChartType(this)">
+                <div class="chart-type-icon">⚬</div>
+                <div class="chart-type-name">散点图</div>
+            </div>
+            <div class="chart-type-btn" data-type="radar" onclick="selectChartType(this)">
+                <div class="chart-type-icon">🕸️</div>
+                <div class="chart-type-name">雷达图</div>
+            </div>
+            <div class="chart-type-btn" data-type="gauge" onclick="selectChartType(this)">
+                <div class="chart-type-icon">🎛️</div>
+                <div class="chart-type-name">仪表盘</div>
+            </div>
+            <div class="chart-type-btn" data-type="funnel" onclick="selectChartType(this)">
+                <div class="chart-type-icon">🔻</div>
+                <div class="chart-type-name">漏斗图</div>
+            </div>
+            <div class="chart-type-btn" data-type="treemap" onclick="selectChartType(this)">
+                <div class="chart-type-icon">📦</div>
+                <div class="chart-type-name">矩形树图</div>
+            </div>
+            <div class="chart-type-btn" data-type="sunburst" onclick="selectChartType(this)">
+                <div class="chart-type-icon">☀️</div>
+                <div class="chart-type-name">旭日图</div>
+            </div>
+            <div class="chart-type-btn" data-type="parallel" onclick="selectChartType(this)">
+                <div class="chart-type-icon">📉</div>
+                <div class="chart-type-name">平行坐标</div>
+            </div>
+        </div>
+        
+        <!-- 自动推荐 -->
+        <div class="auto-suggest" id="autoSuggest">
+            <div class="suggest-header">
+                <div class="suggest-title">
+                    <span>✨</span>
+                    智能推荐图表
+                </div>
+            </div>
+            <div class="suggest-cards" id="suggestCards"></div>
+        </div>
+        
+        <!-- 图表容器 -->
+        <div class="charts-container" id="chartsContainer">
+            <div class="section-title">
+                <div class="section-title-icon">📊</div>
+                生成的图表
+                <span style="margin-left:auto;font-size:0.8rem;color:var(--text-secondary)" id="chartCount"></span>
+            </div>
+            <div class="charts-grid" id="chartsGrid"></div>
+        </div>
+    </div>
+    
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <span id="toastIcon">✓</span>
+        <span id="toastMsg"></span>
+    </div>
+    
+    <script>
+        // 全局变量
+        let workbook = null;
+        let currentSheetData = null;
+        let currentHeaders = [];
+        let currentRows = [];
+        let selectedChartType = 'bar';
+        let chartInstances = {};
+        
+        // 多表格支持
+        let allDetectedTables = []; // 存储所有检测到的表格
+        let selectedTableIndex = -1;
+        
+        // 主题配色
+        const COLORS = [
+            '#6366f1', '#8b5cf6', '#a855f7', '#d946ef',
+            '#ec4899', '#f43f5e', '#ef4444', '#f97316',
+            '#f59e0b', '#eab308', '#84cc16', '#22c55e',
+            '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9'
+        ];
+        
+        const DARK_THEME = {
+            backgroundColor: 'transparent',
+            textStyle: { color: '#94a3b8' },
+            title: { textStyle: { color: '#f1f5f9' }, subtextStyle: { color: '#64748b' } },
+            legend: { textStyle: { color: '#94a3b8' } },
+            tooltip: {
+                backgroundColor: '#1e1e2d',
+                borderColor: '#3a3a50',
+                textStyle: { color: '#f1f5f9' }
+            }
+        };
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            setupUploadZone();
+        });
+        
+        // 设置上传区域
+        function setupUploadZone() {
+            const zone = document.getElementById('uploadZone');
+            const input = document.getElementById('fileInput');
+            
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('dragover');
+            });
+            
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('dragover');
+            });
+            
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file);
+            });
+            
+            input.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) handleFile(file);
+            });
+        }
+        
+        // 处理文件
+        async function handleFile(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (!['xlsx', 'xls', 'csv'].includes(ext)) {
+                showToast('请上传 Excel 或 CSV 文件', 'error');
+                return;
+            }
+            
+            try {
+                const data = await readFileAsync(file);
+                workbook = XLSX.read(data, { type: 'array' });
+                
+                // 更新文件信息
+                document.getElementById('fileName').textContent = file.name;
+                document.getElementById('fileMeta').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+                document.getElementById('rowCount').textContent = '...';
+                document.getElementById('colCount').textContent = '...';
+                document.getElementById('sheetCount').textContent = workbook.SheetNames.length;
+                
+                document.getElementById('fileInfo').classList.add('show');
+                document.getElementById('controls').classList.add('show');
+                document.getElementById('dataPreview').classList.add('show');
+                document.getElementById('chartTypeSection').style.display = 'flex';
+                document.getElementById('chartTypeGrid').classList.add('show');
+                
+                // 填充工作表选择
+                const sheetSelect = document.getElementById('sheetSelect');
+                sheetSelect.innerHTML = workbook.SheetNames.map(name => 
+                    `<option value="${name}">${name}</option>`
+                ).join('');
+                
+                loadSheetData();
+                showToast('文件加载成功', 'success');
+                
+            } catch (err) {
+                console.error(err);
+                showToast('文件读取失败', 'error');
+            }
+        }
+        
+        function readFileAsync(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(new Uint8Array(e.target.result));
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+        
+        // 检测sheet中的所有表格（通过空行分隔）
+        function detectTablesInSheet(json) {
+            const tables = [];
+            if (!json || json.length === 0) return tables;
+            
+            let currentTable = null;
+            
+            for (let i = 0; i < json.length; i++) {
+                const row = json[i];
+                
+                // 检查是否空行（所有单元格都为空）
+                const isEmpty = !row || row.every(c => c === '' || c === null || c === undefined);
+                // 计算非空单元格数
+                const filledCount = row ? row.filter(c => c !== '' && c !== null && c !== undefined).length : 0;
+                
+                if (isEmpty) {
+                    // 空行：结束当前表格
+                    if (currentTable && currentTable.dataRows.length > 0) {
+                        tables.push(currentTable);
+                    }
+                    currentTable = null;
+                } else if (filledCount >= 3 && !currentTable) {
+                    // 有>=3个非空单元格的行 = 表头行，开始新表格（仅当没有活跃表格时）
+                    if (currentTable && currentTable.dataRows.length > 0) {
+                        tables.push(currentTable);
+                    }
+                    currentTable = {
+                        headerRow: row,
+                        dataRows: [],
+                        startRow: i,
+                        title: row[0] ? String(row[0]).trim().substring(0, 20) : ''
+                    };
+                } else if (currentTable) {
+                    // 非空但少于3个非空单元格 = 可能是标题行或单列数据行
+                    // 如果当前表格还没有数据行，用这行作为标题
+                    if (currentTable.dataRows.length === 0 && filledCount >= 1) {
+                        currentTable.title = String(row[0] || '').trim().substring(0, 20) || currentTable.title;
+                    }
+                    // 其他情况：当作数据行（单列数据，如行名）
+                    currentTable.dataRows.push(row);
+                }
+            }
+            
+            // 处理最后一个表格
+            if (currentTable && currentTable.dataRows.length > 0) {
+                tables.push(currentTable);
+            }
+            
+            return tables;
+        }
+        
+        // 加载工作表数据
+        function loadSheetData() {
+            try {
+                if (!workbook) {
+                    showToast('请先上传Excel文件', 'error');
+                    return;
+                }
+                
+                const sheetName = document.getElementById('sheetSelect').value;
+                if (!sheetName) {
+                    showToast('工作表名称无效', 'error');
+                    return;
+                }
+                
+                const worksheet = workbook.Sheets[sheetName];
+                if (!worksheet) {
+                    showToast('工作表不存在', 'error');
+                    return;
+                }
+                
+                const json = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+                
+                if (!json || json.length < 2) {
+                    showToast('数据行数不足，至少需要1行表头+1行数据', 'error');
+                    return;
+                }
+                
+                // 检测所有表格
+                allDetectedTables = detectTablesInSheet(json);
+                
+                if (allDetectedTables.length === 0) {
+                    showToast('未检测到有效数据表格', 'error');
+                    return;
+                }
+                
+                // 填充表格选择器
+                const tableSelect = document.getElementById('tableSelect');
+                if (tableSelect) {
+                    tableSelect.innerHTML = allDetectedTables.map((t, i) => 
+                        `<option value="${i}">${t.title} (${t.dataRows.length}行数据)</option>`
+                    ).join('');
+                    tableSelect.onchange = () => selectTable(parseInt(tableSelect.value));
+                }
+                
+                // 默认选中第一个表格
+                selectTable(0);
+                
+                // 显示表格选择器
+                const tableSelector = document.getElementById('tableSelector');
+                if (tableSelector) {
+                    tableSelector.style.display = allDetectedTables.length > 1 ? 'flex' : 'none';
+                }
+                
+                console.log('检测到', allDetectedTables.length, '个表格');
+                
+            } catch (err) {
+                console.error('数据加载失败:', err);
+                showToast('数据加载失败: ' + err.message, 'error');
+            }
+        }
+        
+        // 选择指定表格
+        function selectTable(tableIndex) {
+            if (tableIndex < 0 || tableIndex >= allDetectedTables.length) return;
+            
+            selectedTableIndex = tableIndex;
+            const table = allDetectedTables[tableIndex];
+            
+            currentHeaders = table.headerRow.map((h, i) => String(h).trim() || `列${i+1}`);
+            currentRows = table.dataRows;
+            
+            // 统计
+            document.getElementById('rowCount').textContent = currentRows.length;
+            document.getElementById('colCount').textContent = currentHeaders.length;
+            
+            // 渲染表格预览
+            renderDataPreview();
+            
+            // 设置轴选择器
+            setupAxisSelectors();
+            
+            // 分析并推荐图表
+            analyzeAndSuggest();
+            
+            console.log('已选择:', table.title, '| 数据:', currentRows.length, '行', currentHeaders.length, '列');
+        }
+        
+        // 渲染数据预览
+        function renderDataPreview() {
+            const thead = document.querySelector('#dataTable thead');
+            const tbody = document.querySelector('#dataTable tbody');
+            
+            // 识别列类型
+            const colTypes = analyzeColumnTypes();
+            
+            thead.innerHTML = `<tr>${currentHeaders.map((h, i) => 
+                `<th class="${colTypes[i] === 'number' ? 'col-numeric' : colTypes[i] === 'date' ? 'col-date' : 'col-text'}">${h}</th>`
+            ).join('')}</tr>`;
+            
+            tbody.innerHTML = currentRows.slice(0, 20).map(row =>
+                `<tr>${currentHeaders.map((_, i) => `<td>${row[i] ?? ''}</td>`).join('')}</tr>`
+            ).join('');
+        }
+        
+        // 分析列类型
+        function analyzeColumnTypes() {
+            const types = [];
+            for (let col = 0; col < currentHeaders.length; col++) {
+                let numericCount = 0;
+                let dateCount = 0;
+                for (const row of currentRows) {
+                    const val = row[col];
+                    if (val === '' || val === null || val === undefined) continue;
+                    const num = Number(val);
+                    if (!isNaN(num) && val !== '') numericCount++;
+                    if (isDate(val)) dateCount++;
+                }
+                const ratio = currentRows.length > 0 ? Math.max(numericCount, dateCount) / currentRows.length : 0;
+                types.push(ratio > 0.6 ? (numericCount > dateCount ? 'number' : 'date') : 'text');
+            }
+            return types;
+        }
+        
+        function isDate(val) {
+            if (!val) return false;
+            const str = String(val);
+            return /^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(str) || 
+                   /^\d{1,2}[-/]\d{1,2}[-/]\d{4}/.test(str) ||
+                   !isNaN(Date.parse(str));
+        }
+        
+        // 设置轴选择器
+        function setupAxisSelectors() {
+            const xSelect = document.getElementById('xAxisSelect');
+            const ySelect = document.getElementById('yAxisSelect');
+            const colTypes = analyzeColumnTypes();
+            
+            xSelect.innerHTML = currentHeaders.map((h, i) => 
+                `<option value="${i}">${h}</option>`
+            ).join('');
+            
+            ySelect.innerHTML = currentHeaders.map((h, i) => 
+                colTypes[i] === 'number' ? `<option value="${i}" selected>${h}</option>` : ''
+            ).join('');
+        }
+        
+        // 分析数据并推荐图表
+        function analyzeAndSuggest() {
+            const colTypes = analyzeColumnTypes();
+            const numericCols = currentHeaders.filter((_, i) => colTypes[i] === 'number');
+            const textCols = currentHeaders.filter((_, i) => colTypes[i] === 'text');
+            const totalRows = currentRows.length;
+            const totalCols = currentHeaders.length;
+            
+            const suggestions = [];
+            
+            // 根据数据特征推荐
+            if (numericCols.length >= 2) {
+                suggestions.push({
+                    icon: '📊',
+                    title: '综合仪表盘',
+                    desc: `自动生成 ${Math.min(numericCols.length, 4)} 种图表展示关键数据`,
+                    action: () => generateDashboard()
+                });
+            }
+            
+            if (textCols.length >= 1 && numericCols.length >= 1) {
+                suggestions.push({
+                    icon: '🥧',
+                    title: '构成分析',
+                    desc: '饼图展示各分类占比',
+                    action: () => generateChart('pie')
+                });
+                suggestions.push({
+                    icon: '📊',
+                    title: '对比分析',
+                    desc: '柱状图对比各类别数值',
+                    action: () => generateChart('bar')
+                });
+            }
+            
+            if (numericCols.length >= 1) {
+                suggestions.push({
+                    icon: '📈',
+                    title: '趋势分析',
+                    desc: '折线图展示数据变化趋势',
+                    action: () => generateChart('line')
+                });
+            }
+            
+            if (numericCols.length >= 2) {
+                suggestions.push({
+                    icon: '⚬',
+                    title: '关联分析',
+                    desc: '散点图发现数据关系',
+                    action: () => generateChart('scatter')
+                });
+            }
+            
+            if (totalCols >= 5 && numericCols.length >= 3) {
+                suggestions.push({
+                    icon: '🕸️',
+                    title: '多维分析',
+                    desc: '雷达图展示多维度对比',
+                    action: () => generateChart('radar')
+                });
+            }
+            
+            // 渲染推荐卡片
+            const container = document.getElementById('suggestCards');
+            container.innerHTML = suggestions.map(s => `
+                <div class="suggest-card" onclick="(${s.action})()">
+                    <div class="suggest-card-icon">${s.icon}</div>
+                    <div class="suggest-card-title">${s.title}</div>
+                    <div class="suggest-card-desc">${s.desc}</div>
+                </div>
+            `).join('');
+            
+            document.getElementById('autoSuggest').classList.toggle('show', suggestions.length > 0);
+        }
+        
+        // 选择图表类型
+        function selectChartType(btn) {
+            document.querySelectorAll('.chart-type-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedChartType = btn.dataset.type;
+        }
+        
+        // 获取选中的列
+        function getSelectedColumns() {
+            const xIndex = parseInt(document.getElementById('xAxisSelect').value);
+            const ySelect = document.getElementById('yAxisSelect');
+            const yIndices = Array.from(ySelect.selectedOptions).map(o => parseInt(o.value));
+            return { xIndex, yIndices };
+        }
+        
+        // 生成单个图表
+        function generateSingleChart() {
+            if (!workbook) {
+                showToast('请先上传Excel文件', 'error');
+                return;
+            }
+            if (!currentRows || currentRows.length === 0) {
+                showToast('请先上传数据', 'error');
+                return;
+            }
+            generateChart(selectedChartType);
+        }
+        
+        // 生成图表
+        function generateChart(type) {
+            if (!currentRows.length) {
+                showToast('请先上传数据', 'error');
+                return;
+            }
+            
+            const { xIndex, yIndices } = getSelectedColumns();
+            
+            if (yIndices.length === 0) {
+                showToast('请至少选择一个数值列', 'error');
+                return;
+            }
+            
+            // 生成唯一ID
+            const chartId = 'chart_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+            
+            // 创建图表卡片
+            const grid = document.getElementById('chartsGrid');
+            const card = document.createElement('div');
+            card.className = 'chart-card';
+            card.id = chartId;
+            card.innerHTML = `
+                <div class="chart-header">
+                    <div class="chart-title">
+                        ${currentHeaders[xIndex]}
+                        <span class="chart-badge">${getChartTypeName(type)}</span>
+                    </div>
+                    <div class="chart-actions">
+                        <button class="btn-icon" onclick="downloadChart('${chartId}')" title="下载">⬇</button>
+                        <button class="btn-icon" onclick="removeChart('${chartId}')" title="删除">✕</button>
+                    </div>
+                </div>
+                <div class="chart-body" id="${chartId}_body"></div>
+            `;
+            grid.appendChild(card);
+            document.getElementById('chartsContainer').classList.add('show');
+            
+            // 渲染图表
+            const chartDom = document.getElementById(chartId + '_body');
+            const chart = echarts.init(chartDom);
+            chartInstances[chartId] = chart;
+            
+            const option = buildChartOption(type, xIndex, yIndices);
+            chart.setOption(option);
+            
+            // 响应式
+            window.addEventListener('resize', () => chart.resize());
+            
+            updateChartCount();
+            showToast('图表生成成功', 'success');
+        }
+        
+        // 构建图表配置
+        function buildChartOption(type, xIndex, yIndices) {
+            const xData = currentRows.map(row => row[xIndex]);
+            const baseOption = { ...DARK_THEME };
+            
+            switch (type) {
+                case 'bar':
+                    // 转换为数值，处理非数字值
+                    const barSeriesData = yIndices.map(i => ({
+                        name: currentHeaders[i],
+                        data: currentRows.map(row => {
+                            const val = row[i];
+                            const num = parseFloat(val);
+                            return isNaN(num) ? null : num;
+                        })
+                    }));
+                    return {
+                        ...baseOption,
+                        tooltip: { trigger: 'axis', ...DARK_THEME.tooltip },
+                        legend: { ...baseOption.legend, data: yIndices.map(i => currentHeaders[i]) },
+                        grid: { left: '3%', right: '4%', bottom: '8%', top: '15%', containLabel: true },
+                        xAxis: { 
+                            type: 'category', 
+                            data: xData, 
+                            name: currentHeaders[xIndex],
+                            nameLocation: 'middle',
+                            nameGap: 35,
+                            nameTextStyle: { color: '#94a3b8', fontSize: 12 },
+                            ...baseOption.textStyle, 
+                            axisLine: { lineStyle: { color: '#3a3a50' } }, 
+                            axisLabel: { color: '#94a3b8', rotate: 0, interval: 0 } 
+                        },
+                        yAxis: { 
+                            type: 'value', 
+                            ...baseOption.textStyle, 
+                            axisLine: { lineStyle: { color: '#3a3a50' } },
+                            axisLabel: { color: '#94a3b8' },
+                            splitLine: { lineStyle: { color: '#2a2a3a' } }
+                        },
+                        series: barSeriesData.map((s, idx) => ({
+                            name: s.name,
+                            type: 'bar',
+                            data: s.data,
+                            itemStyle: { 
+                                color: COLORS[idx % COLORS.length], 
+                                borderRadius: [4, 4, 0, 0] 
+                            },
+                            barMaxWidth: 40,
+                            barGap: '30%',
+                            emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(99, 102, 241, 0.3)' } }
+                        }))
+                    };
+                    
+                case 'line':
+                    const lineSeriesData = yIndices.map((i, idx) => ({
+                        name: currentHeaders[i],
+                        data: currentRows.map(row => {
+                            const val = row[i];
+                            const num = parseFloat(val);
+                            return isNaN(num) ? null : num;
+                        })
+                    }));
+                    return {
+                        ...baseOption,
+                        tooltip: { trigger: 'axis', ...DARK_THEME.tooltip },
+                        legend: { ...baseOption.legend, data: yIndices.map(i => currentHeaders[i]) },
+                        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                        xAxis: { type: 'category', data: xData, ...baseOption.textStyle, boundaryGap: false, axisLine: { lineStyle: { color: '#3a3a50' } }, axisLabel: { color: '#94a3b8' } },
+                        yAxis: { type: 'value', ...baseOption.textStyle, axisLine: { lineStyle: { color: '#3a3a50' } } },
+                        series: lineSeriesData.map((s, idx) => ({
+                            name: s.name,
+                            type: 'line',
+                            data: s.data,
+                            smooth: true,
+                            itemStyle: { color: COLORS[idx % COLORS.length] },
+                            lineStyle: { width: 3 },
+                            areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: COLORS[idx % COLORS.length] + '60' }, { offset: 1, color: 'transparent' }] } },
+                            emphasis: { lineStyle: { width: 4 } }
+                        }))
+                    };
+                    
+                case 'pie':
+                    const pieData = currentRows
+                        .filter(row => row[xIndex] && row[yIndices[0]] !== '')
+                        .map(row => ({ name: row[xIndex], value: parseFloat(row[yIndices[0]]) || 0 }));
+                    return {
+                        ...baseOption,
+                        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)', ...DARK_THEME.tooltip },
+                        legend: { ...baseOption.legend, orient: 'vertical', right: 10, top: 'center' },
+                        series: [{
+                            type: 'pie',
+                            radius: ['35%', '70%'],
+                            center: ['40%', '50%'],
+                            avoidLabelOverlap: true,
+                            itemStyle: { borderRadius: 8, borderColor: '#1e1e2d', borderWidth: 3 },
+                            label: { show: true, formatter: '{b}\n{d}%', color: '#f1f5f9' },
+                            emphasis: { scale: true, scaleSize: 10 },
+                            data: pieData,
+                            color: COLORS
+                        }]
+                    };
+                    
+                case 'scatter':
+                    const scatterData = currentRows
+                        .filter(row => row[xIndex] !== '' && row[yIndices[0]] !== '')
+                        .map(row => [parseFloat(row[xIndex]) || 0, parseFloat(row[yIndices[0]]) || 0]);
+                    return {
+                        ...baseOption,
+                        tooltip: { ...DARK_THEME.tooltip, formatter: p => `(${p.value[0]}, ${p.value[1]})` },
+                        xAxis: { type: 'value', ...baseOption.textStyle, axisLine: { lineStyle: { color: '#3a3a50' } } },
+                        yAxis: { type: 'value', name: currentHeaders[yIndices[0]], ...baseOption.textStyle, axisLine: { lineStyle: { color: '#3a3a50' } } },
+                        series: [{
+                            type: 'scatter',
+                            symbolSize: 12,
+                            data: scatterData,
+                            itemStyle: { color: COLORS[0], shadowBlur: 10, shadowColor: COLORS[0] + '60' }
+                        }]
+                    };
+                    
+                case 'radar':
+                    const radarData = currentRows.slice(0, Math.min(currentRows.length, 8)).map(row => ({
+                        value: yIndices.map(i => parseFloat(row[i]) || 0),
+                        name: row[xIndex]
+                    }));
+                    return {
+                        ...baseOption,
+                        tooltip: { ...DARK_THEME.tooltip },
+                        legend: { ...baseOption.legend, data: radarData.map(d => d.name) },
+                        radar: {
+                            indicator: yIndices.map(i => ({ name: currentHeaders[i], max: 'auto' })),
+                            center: ['50%', '55%'],
+                            radius: '65%',
+                            axisName: { color: '#94a3b8' },
+                            splitArea: { areaStyle: { color: ['#1e1e2d30', '#25253630'] } },
+                            splitLine: { lineStyle: { color: '#3a3a50' } },
+                            axisLine: { lineStyle: { color: '#3a3a50' } }
+                        },
+                        series: [{
+                            type: 'radar',
+                            data: radarData.map((d, i) => ({
+                                value: d.value,
+                                name: d.name,
+                                itemStyle: { color: COLORS[i % COLORS.length] },
+                                areaStyle: { color: COLORS[i % COLORS.length] + '40' }
+                            }))
+                        }]
+                    };
+                    
+                case 'gauge':
+                    const gaugeValue = currentRows.length > 0 && yIndices[0] !== undefined 
+                        ? Math.min(100, Math.max(0, parseFloat(currentRows[0][yIndices[0]]) || 0)) : 75;
+                    return {
+                        ...baseOption,
+                        series: [{
+                            type: 'gauge',
+                            radius: '90%',
+                            center: ['50%', '55%'],
+                            startAngle: 200,
+                            endAngle: -20,
+                            min: 0,
+                            max: 100,
+                            splitNumber: 10,
+                            itemStyle: { color: COLORS[0], shadowBlur: 15, shadowColor: COLORS[0] + '80' },
+                            progress: { show: true, width: 20, roundCap: true },
+                            pointer: { show: false },
+                            axisLine: { lineStyle: { width: 20, color: [[1, '#2a2a3e']] } },
+                            axisTick: { show: false },
+                            splitLine: { show: false },
+                            axisLabel: { color: '#64748b', distance: 25 },
+                            anchor: { show: false },
+                            title: { offsetCenter: [0, '30%'], color: '#94a3b8', fontSize: 14 },
+                            detail: { valueAnimation: true, formatter: '{value}%', fontSize: 32, fontWeight: 'bold', color: COLORS[0], offsetCenter: [0, '-10%'] },
+                            data: [{ value: gaugeValue, name: currentHeaders[yIndices[0]] || '进度' }]
+                        }]
+                    };
+                    
+                case 'funnel':
+                    const funnelData = currentRows.slice(0, 8).map(row => ({
+                        name: row[xIndex],
+                        value: parseFloat(row[yIndices[0]]) || 0
+                    }));
+                    return {
+                        ...baseOption,
+                        tooltip: { trigger: 'item', ...DARK_THEME.tooltip },
+                        legend: { ...baseOption.legend, bottom: 10 },
+                        series: [{
+                            type: 'funnel',
+                            left: '10%',
+                            top: 30,
+                            bottom: 60,
+                            width: '80%',
+                            min: 0,
+                            max: Math.max(...funnelData.map(d => d.value)),
+                            minSize: '0%',
+                            maxSize: '100%',
+                            sort: 'descending',
+                            gap: 4,
+                            label: { show: true, position: 'inside', color: '#f1f5f9', formatter: '{b}' },
+                            itemStyle: { borderColor: '#1e1e2d', borderWidth: 2, borderRadius: 4 },
+                            data: funnelData,
+                            color: COLORS.slice(0, funnelData.length)
+                        }]
+                    };
+                    
+                case 'treemap':
+                    const treeData = currentRows.slice(0, 20).map(row => ({
+                        name: row[xIndex],
+                        value: parseFloat(row[yIndices[0]]) || 0
+                    })).filter(d => d.name);
+                    return {
+                        ...baseOption,
+                        tooltip: { trigger: 'item', ...DARK_THEME.tooltip, formatter: p => `${p.name}<br/>数值: ${p.value}` },
+                        series: [{
+                            type: 'treemap',
+                            width: '95%',
+                            height: '90%',
+                            top: '5%',
+                            left: '2.5%',
+                            roam: false,
+                            nodeClick: false,
+                            breadcrumb: { show: false },
+                            label: { show: true, formatter: '{b}', color: '#f1f5f9', fontSize: 12 },
+                            itemStyle: { borderColor: '#1e1e2d', borderRadius: 4 },
+                            levels: [{ colorSaturation: [0.3, 0.7], itemStyle: { borderColorSaturation: 0.7 } }],
+                            data: treeData,
+                            color: COLORS
+                        }]
+                    };
+                    
+                case 'sunburst':
+                    const sunburstData = buildHierarchyData(xIndex, yIndices);
+                    return {
+                        ...baseOption,
+                        tooltip: { trigger: 'item', ...DARK_THEME.tooltip },
+                        series: [{
+                            type: 'sunburst',
+                            radius: ['15%', '90%'],
+                            sort: undefined,
+                            emphasis: { focus: 'ancestor' },
+                            levels: [
+                                { r0: '15%', r: '35%', itemStyle: { borderWidth: 3, borderColor: '#1e1e2d' }, label: { show: true, color: '#f1f5f9', fontSize: 11, rotate: 'tangential' } },
+                                { r0: '35%', r: '65%', itemStyle: { borderWidth: 3, borderColor: '#1e1e2d' }, label: { show: true, align: 'right', color: '#f1f5f9' } },
+                                { r0: '65%', r: '90%', itemStyle: { borderWidth: 3, borderColor: '#1e1e2d' }, label: { show: true, position: 'outside', color: '#94a3b8' } }
+                            ],
+                            data: sunburstData,
+                            color: COLORS
+                        }]
+                    };
+                    
+                case 'parallel':
+                    const parallelData = currentRows.slice(0, Math.min(currentRows.length, 15)).map(row => ({
+                        value: yIndices.map(i => parseFloat(row[i]) || 0)
+                    }));
+                    return {
+                        ...baseOption,
+                        parallelAxis: yIndices.map((i, idx) => ({
+                            dim: idx, name: currentHeaders[i], nameTextStyle: { color: '#94a3b8' },
+                            axisLine: { lineStyle: { color: '#3a3a50' } },
+                            axisLabel: { color: '#64748b' }
+                        })),
+                        parallel: { left: '5%', right: '10%', bottom: '10%', top: '20%', axisExpandCenter: 15, axisExpandCount: 5, axisExpandWidth: 20, parallelAxisDefault: {} },
+                        tooltip: { trigger: 'item', ...DARK_THEME.tooltip },
+                        series: [{
+                            type: 'parallel',
+                            lineStyle: { width: 2, color: COLORS[0], opacity: 0.6 },
+                            data: parallelData,
+                            color: COLORS
+                        }]
+                    };
+                    
+                default:
+                    return {};
+            }
+        }
+        
+        // 构建层级数据（旭日图）
+        function buildHierarchyData(xIndex, yIndices) {
+            const groups = {};
+            currentRows.forEach(row => {
+                const cat = row[xIndex] || '未知';
+                if (!groups[cat]) groups[cat] = [];
+                groups[cat].push(row);
+            });
+            
+            return Object.entries(groups).slice(0, 12).map(([cat, rows]) => ({
+                name: cat,
+                value: rows.reduce((sum, r) => sum + (parseFloat(r[yIndices[0]]) || 0), 0),
+                children: rows.slice(0, 5).map(r => ({
+                    name: String(r[xIndex]).substring(0, 15),
+                    value: parseFloat(r[yIndices[0]]) || 0
+                }))
+            }));
+        }
+        
+        // 自动生成全部图表
+        function generateAllCharts() {
+            if (!currentRows.length) {
+                showToast('请先上传数据', 'error');
+                return;
+            }
+            
+            // 清空现有图表
+            document.getElementById('chartsGrid').innerHTML = '';
+            Object.values(chartInstances).forEach(c => c.dispose());
+            chartInstances = {};
+            
+            const colTypes = analyzeColumnTypes();
+            const numericCols = currentHeaders.map((h, i) => ({ name: h, index: i })).filter((_, i) => colTypes[i] === 'number');
+            const textCols = currentHeaders.map((h, i) => ({ name: h, index: i })).filter((_, i) => colTypes[i] === 'text');
+            
+            // 1. 柱状图
+            if (numericCols.length > 0 && textCols.length > 0) {
+                setTimeout(() => generateChart('bar'), 100);
+            }
+            
+            // 2. 折线图
+            if (numericCols.length >= 1) {
+                setTimeout(() => generateChart('line'), 200);
+            }
+            
+            // 3. 饼图
+            if (numericCols.length >= 1 && textCols.length >= 1) {
+                setTimeout(() => generateChart('pie'), 300);
+            }
+            
+            // 4. 散点图
+            if (numericCols.length >= 2) {
+                setTimeout(() => generateChart('scatter'), 400);
+            }
+            
+            // 5. 雷达图
+            if (numericCols.length >= 3) {
+                setTimeout(() => generateChart('radar'), 500);
+            }
+            
+            // 6. 漏斗图
+            if (numericCols.length >= 1 && textCols.length >= 1) {
+                setTimeout(() => generateChart('funnel'), 600);
+            }
+            
+            // 7. 仪表盘
+            if (numericCols.length >= 1) {
+                setTimeout(() => generateChart('gauge'), 700);
+            }
+            
+            // 8. 矩形树图
+            if (numericCols.length >= 1 && textCols.length >= 1) {
+                setTimeout(() => generateChart('treemap'), 800);
+            }
+            
+            // 9. 旭日图
+            if (numericCols.length >= 1 && textCols.length >= 1 && currentRows.length > 5) {
+                setTimeout(() => generateChart('sunburst'), 900);
+            }
+            
+            // 10. 平行坐标
+            if (numericCols.length >= 3) {
+                setTimeout(() => generateChart('parallel'), 1000);
+            }
+            
+            showToast('自动生成10种图表', 'success');
+        }
+        
+        // 生成仪表盘
+        function generateDashboard() {
+            document.getElementById('chartsGrid').innerHTML = '';
+            Object.values(chartInstances).forEach(c => c.dispose());
+            chartInstances = {};
+            
+            setTimeout(() => generateAllCharts(), 100);
+        }
+        
+        // 为所有检测到的表格生成图表
+        function generateAllTablesCharts() {
+            if (!workbook) {
+                showToast('请先上传Excel文件', 'error');
+                return;
+            }
+            
+            if (allDetectedTables.length === 0) {
+                showToast('没有检测到表格', 'error');
+                return;
+            }
+            
+            // 清空现有图表
+            document.getElementById('chartsGrid').innerHTML = '';
+            Object.values(chartInstances).forEach(c => c.dispose());
+            chartInstances = {};
+            
+            showToast(`正在为 ${allDetectedTables.length} 个表格生成图表...`, 'success');
+            
+            // 逐个表格生成图表
+            let tableIndex = 0;
+            function processNextTable() {
+                if (tableIndex >= allDetectedTables.length) {
+                    showToast(`✅ 完成！共为 ${allDetectedTables.length} 个表格生成了图表`, 'success');
+                    return;
+                }
+                
+                const table = allDetectedTables[tableIndex];
+                selectTable(tableIndex);
+                
+                // 为当前表格生成柱状图、折线图、饼图
+                setTimeout(() => {
+                    generateChart('bar');
+                }, 100);
+                setTimeout(() => {
+                    if (currentRows.length > 2) generateChart('line');
+                }, 300);
+                setTimeout(() => {
+                    generateChart('pie');
+                }, 500);
+                
+                tableIndex++;
+                setTimeout(processNextTable, 1200);
+            }
+            
+            processNextTable();
+        }
+        
+        // 下载图表
+        function downloadChart(chartId) {
+            const chart = chartInstances[chartId];
+            if (!chart) {
+                showToast('图表实例不存在', 'error');
+                return;
+            }
+            
+            try {
+                // 确保图表已渲染，先resize
+                chart.resize();
+                
+                // ECharts 5 使用 getDataURL 方法
+                const url = chart.getDataURL({
+                    type: 'png',
+                    pixelRatio: 2,
+                    backgroundColor: '#1e1e2d',
+                    excludeComponents: ['toolbox']
+                });
+                
+                // 检查返回的URL是否有效
+                if (!url || url.length < 100 || url.indexOf('data:image') !== 0) {
+                    showToast('图表导出失败，请重试', 'error');
+                    console.error('Invalid data URL:', url);
+                    return;
+                }
+                
+                // 创建下载链接
+                const link = document.createElement('a');
+                link.download = `图表_${Date.now()}.png`;
+                link.href = url;
+                
+                // 触发下载
+                document.body.appendChild(link);
+                link.click();
+                
+                // 清理
+                setTimeout(() => {
+                    document.body.removeChild(link);
+                }, 100);
+                
+                showToast('图表已下载', 'success');
+            } catch (err) {
+                console.error('下载失败:', err);
+                showToast('下载失败: ' + err.message, 'error');
+            }
+        }
+        
+        // 删除图表
+        function removeChart(chartId) {
+            if (chartInstances[chartId]) {
+                chartInstances[chartId].dispose();
+                delete chartInstances[chartId];
+            }
+            document.getElementById(chartId)?.remove();
+            updateChartCount();
+        }
+        
+        // 更新图表计数
+        function updateChartCount() {
+            const count = Object.keys(chartInstances).length;
+            document.getElementById('chartCount').textContent = `共 ${count} 个图表`;
+        }
+        
+        // 获取图表类型名称
+        function getChartTypeName(type) {
+            const names = {
+                bar: '柱状图', line: '折线图', pie: '饼图', scatter: '散点图',
+                radar: '雷达图', gauge: '仪表盘', funnel: '漏斗图',
+                treemap: '矩形树图', sunburst: '旭日图', parallel: '平行坐标'
+            };
+            return names[type] || type;
+        }
+        
+        // 移除文件
+        function removeFile() {
+            workbook = null;
+            currentSheetData = null;
+            currentHeaders = [];
+            currentRows = [];
+            
+            document.getElementById('fileInfo').classList.remove('show');
+            document.getElementById('controls').classList.remove('show');
+            document.getElementById('dataPreview').classList.remove('show');
+            document.getElementById('chartsContainer').classList.remove('show');
+            document.getElementById('chartTypeGrid').classList.remove('show');
+            document.getElementById('chartTypeSection').style.display = 'none';
+            document.getElementById('autoSuggest').classList.remove('show');
+            document.getElementById('chartsGrid').innerHTML = '';
+            document.getElementById('fileInput').value = '';
+            
+            Object.values(chartInstances).forEach(c => c.dispose());
+            chartInstances = {};
+        }
+        
+        // 显示提示
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const msgEl = document.getElementById('toastMsg');
+            
+            toast.className = `toast ${type}`;
+            icon.textContent = type === 'success' ? '✓' : '✕';
+            msgEl.textContent = msg;
+            toast.classList.add('show');
+            
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>
